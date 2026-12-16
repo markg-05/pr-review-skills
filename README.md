@@ -75,6 +75,7 @@ It never merges a PR, and it posts nothing to the PR.
 ### What it needs
 
 - **Child sessions.** The review, critic and rebuttal each run in their own session. That needs an agent environment that can start and message child sessions, such as Code sessions in the Claude desktop app. Without one, the single-PR form falls back to subagents; the orchestrating form does not work.
+- **Opus for child sessions.** Every session and subagent it starts runs on the latest Opus model, whatever the parent runs on. Where Opus is unavailable, or the environment won't start a child on a model above the parent's, the child uses the parent's model and the report says so.
 - **`/code-review`.** Claude Code's built-in review command. Without it, a plain review of the diff stands in, and the report says so.
 - **`review-feedback`.** Without it, the loop stops after the review and reports the raw findings.
 - **GitHub and the `gh` CLI** for the PR commands.
