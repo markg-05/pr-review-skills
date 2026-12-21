@@ -47,7 +47,7 @@ Commit any finished work, push the branch, and open a PR against the base branch
 
 ### 3. Review in a child session
 
-Start a child session whose whole task is to run `/code-review high <PR number>`. Brief it as a peer with no context: the repository, the PR number, that it is read-only, that it posts nothing to the PR and changes no code, runs no builds or tests, and ends with its findings in full in its final message. Let it share your checkout; it only reads.
+Start a child session whose whole task is to run `/code-review xhigh <PR number>`. Brief it as a peer with no context: the repository, the PR number, that it is read-only, that it posts nothing to the PR and changes no code, runs no builds or tests, and ends with its findings in full in its final message. Let it share your checkout; it only reads.
 
 Then end your turn. You are continued when it reports. Do not review the PR yourself while you wait, and do not poll.
 
