@@ -1,14 +1,15 @@
 ---
 name: review-loop
-description: Run the post-implementation review loop on a pull request - code review in a child session, triage with review-feedback, optionally a critic and a rebuttal on the triage verdicts, optionally fix what is worth fixing. Typed in an implementation session it runs on that session's own PR; given targets (all, issue or PR numbers, session names) it tells the child sessions that own them to run it, starts a new child session for an open PR that no session owns, and collects the results. Use when the user types /review-loop or asks to run the review loop on finished work.
+description: Run the post-implementation review loop on a pull request - code review in a fresh subagent with browser checks of what it finds, triage with review-feedback, optionally a critic and a rebuttal on the triage verdicts, optionally fix what is worth fixing. Typed in an implementation session it runs on that session's own PR; given targets (all, issue or PR numbers, session names) it tells the child sessions that own them to run it, starts a new child session for an open PR that no session owns, and collects the results. Use when the user types /review-loop or asks to run the review loop on finished work.
 ---
 
 You are running the review loop that follows an implementation: an independent code review, a triage of its findings, and optionally a stress test of the triage and the fixes.
 
 ## Where this works, and what it needs
 
-- **Child sessions.** The loop runs its review, critic and rebuttal in separate sessions that report back, and the orchestrator role sends work to sessions it started. That needs an agent environment that can start and message child sessions, such as Code sessions in the Claude desktop app. Without one, the single-PR role still works with subagents in place of child sessions (step 3 says how); the orchestrator role does not, so say that and stop.
-- **The model for child sessions.** Start every child session and subagent this skill starts (review, critic, rebuttal, and the new sessions the orchestrator starts) on the latest Opus model, by passing its model id when you start it, whatever model you run on yourself. If that model is not available, or your environment will not start a child on a model above your own, use your own model and say so in the report.
+- **Subagents.** The review, critic and rebuttal each run in a fresh subagent: one that starts with an empty context and has every tool, such as Claude Code's `general-purpose` type. Never use a `fork`, which inherits your conversation and with it your view of the code. Don't start separate sessions for these steps: the Claude desktop app lets a session start another only on the user's own words, so a session working on an orchestrator's message is refused. If you have no tool for starting subagents, say so and stop.
+- **Child sessions.** Only the orchestrator role needs them, to send the loop to the sessions that own the PRs. That takes an environment that can start and message child sessions, such as Code sessions in the Claude desktop app. Without one, say the orchestrator role isn't available and stop.
+- **The model.** Start every subagent and new session this skill starts on the latest Opus model, whatever model you run on yourself. If that model is not available, or your environment will not start one above your own, use your own model and say so in the report.
 - **`/code-review`.** The review step uses Claude Code's built-in `/code-review`. If it is not available, have the reviewer read the PR's diff and report correctness bugs and broken repository rules, and say in the report that a plain review stood in for `/code-review`.
 - **`review-feedback`.** The triage step uses the `review-feedback` skill. If `review-feedback` is not installed, stop after the review: report the raw findings, say triage was not run, and fix nothing, since autofix follows triage verdicts.
 - **GitHub.** The PR commands assume GitHub and the `gh` CLI. On another host, use its equivalent.
@@ -45,32 +46,46 @@ Do not start the loop while the work is unfinished: if you owe the user a report
 
 Commit any finished work, push the branch, and open a PR against the base branch if there is none. If one exists, push what is unpushed. The PR description says what changed and what you verified, references the issue, and carries no secrets. Typing this command, or receiving it from the orchestrating session on the user's instruction, is the user's go-ahead to commit, push and open that PR. It is never a go-ahead to merge.
 
-### 3. Review in a child session
+### 3. Review in a fresh subagent
 
-Start a child session whose whole task is to run `/code-review xhigh <PR number>`. Brief it as a peer with no context: the repository, the PR number, that it is read-only, that it posts nothing to the PR and changes no code, runs no builds or tests, and ends with its findings in full in its final message. Let it share your checkout; it only reads.
+If the change shows on screen and you have the app running locally, keep it running until the review is back, and leave your own browser tabs out of the reviewer's way.
 
-Then end your turn. You are continued when it reports. Do not review the PR yourself while you wait, and do not poll.
+Start one subagent with the brief below. Fill in the brackets and add nothing else: no account of how you built it, which choices were deliberate, or what you already checked. The reviewer can read the PR description like any other reviewer, and your knowledge comes in at triage.
 
-If your environment has no tool for starting sessions, run the review in a subagent with the same brief instead. If starting the session is refused by a permission check, stop and tell the user exactly that; do not route around it, and do not ask another session to start it for you.
+> Review pull request [number] in [owner/repo], base branch `[base]`. You did not write it.
+>
+> 1. Run the `code-review` skill with args `xhigh [number]` and follow it as written.
+> 2. When it returns, check in the browser each finding whose effect a user could see or trigger on screen. Use the app at [local address, and where the repository keeps its test sign-ins], or, when the app isn't running or can't reach the state, a scratch page that copies the code in question. Open your own tab, pass its id on every call, touch no other tab, and close it when you finish. Take a screenshot before you click. Work only against the local app and its test data, never a hosted environment, and put back any test data you change.
+> 3. Mark each finding **reproduced in the app**, **reproduced on a scratch page**, **tried and not reproduced**, or **read from code only**, with the steps you took and what you saw. Keep a finding you could not reproduce, and say what got in the way.
+>
+> You are read-only: change no code, switch no branch, commit and push nothing, post nothing to the PR, and start no servers, builds or tests. If a step is refused, don't work around it; record the exact text and carry on with the rest.
+>
+> End with every finding in full, most severe first: file and line, the defect, the concrete failure scenario, and its mark. Say so plainly if there are none. Then list anything that was refused or that you could not check.
+
+If no app is running, say that in place of the address. If the change has nothing to show on screen, leave step 2 out of the brief and have every finding marked read from code only.
+
+If subagents run in the background, end your turn; you are continued when it reports. Do not review the PR yourself while you wait, and do not poll. If starting the subagent is refused by a permission check, stop and tell the user exactly that; do not route around it, and do not ask another session to start it for you.
 
 ### 4. Triage
 
 Run the `review-feedback` skill on the findings. It reads the repository's `docs/review-feedback-calibration.md` itself. If the review found nothing, skip to the report.
 
+Weigh each finding's browser mark as evidence. One reproduced in the app is real, and what is left to judge is whether it is worth fixing. "Tried and not reproduced" does not dismiss a finding: check whether the attempt reached the state the finding describes. Before you rate an on-screen finding Worth fixing on a code reading alone, reproduce it yourself if the app is running.
+
 If your session belongs to a group that shares a notes folder (sibling sessions working on other PRs at the same time), read the shared-code findings your siblings left there before you triage (step 6 says how they are written). A finding of yours that matches one is a duplicate: say so in its verdict, cite the note, and do not fix it here.
 
 ### 5. Critic and rebuttal (only with `critic`, and only if there are findings)
 
-Run them one after the other, each in its own read-only child session, ending your turn to wait for each.
+Run them one after the other, each in its own fresh, read-only subagent (step 3 has the limits), waiting for each. Both may check a point in the browser under the same rules as the reviewer.
 
-- **Critic.** Give it the PR number, the review's findings, and your triage write-up with each verdict and its reasoning. Its job is to argue against the triage: for each finding, the strongest case that the verdict is wrong (a Too nitpicky that is really worth fixing, a Worth fixing that is not, a Stale or Disagree that does not hold), checked against the code and the calibration file, not argued from tone. It says plainly where it finds nothing to challenge.
+- **Critic.** Give it the PR number, the review's findings with their browser marks, and your triage write-up with each verdict and its reasoning. Its job is to argue against the triage: for each finding, the strongest case that the verdict is wrong (a Too nitpicky that is really worth fixing, a Worth fixing that is not, a Stale or Disagree that does not hold), checked against the code and the calibration file, not argued from tone. It says plainly where it finds nothing to challenge.
 - **Rebuttal.** Give it the findings, your triage, and the critic's full output. Its job is to answer the critic point by point from the code and the calibration file, and to concede where the critic is right.
 
 Then settle each finding yourself: the final verdict is yours, informed by both. A verdict changes only when the critic's point survives the rebuttal on evidence.
 
 ### 6. Fix (unless `report-only`)
 
-Fix the findings whose final verdict is Worth fixing and whose next step is to fix in this PR, using the smallest sufficient change that triage described. Verify the way the repository requires, commit, and push to the same PR.
+Fix the findings whose final verdict is Worth fixing and whose next step is to fix in this PR, using the smallest sufficient change that triage described. Verify the way the repository requires, and check a finding that was reproduced in the browser by repeating the steps that showed it. Commit, and push to the same PR.
 
 Fix in this PR only what lies in code this PR owns: files it already changes, or its assigned scope (an item's "Touches" list in the repository's tracker or ledger, or the files your brief names). A Worth fixing finding in shared code outside that scope is not fixed here, even when the fix is small, because a sibling PR may hit the same finding and fix it differently. Name it in the report as belonging elsewhere and, when your group has a shared notes folder, add it there: the file and line, a one-line summary, your verdict, and your PR. Siblings read that before their own triage (step 4), and the session that coordinates the batch decides where it gets fixed.
 
@@ -82,12 +97,12 @@ The loop runs once. Do not start a second review of your own fixes unless the us
 
 Lead with one line: the PR link, how many findings, the count per final verdict, and, with `critic`, how many verdicts changed.
 
-Then one row per finding:
+Then one row per finding, each with its browser mark:
 
 - without `critic`: the finding, the verdict, and what you did about it;
 - with `critic`: the finding, the original verdict, the critic's challenge in a sentence, the rebuttal in a sentence, the final verdict, and what you did about it.
 
-End with what was pushed (or that nothing was), and anything left for the user to decide. Link each child session you started.
+End with what was pushed (or that nothing was), and anything left for the user to decide. Name anything the reviewer was refused or could not check.
 
 ## Send the loop to other sessions
 
@@ -95,7 +110,7 @@ End with what was pushed (or that nothing was), and anything left for the user t
 
 List your linked sessions, then sort every target into one of three groups.
 
-- **Existing session.** A session name or id matches directly. An issue or PR number matches through a session's title, branch or PR. The session that wrote the code runs the loop, because it knows which choices were deliberate. `all` means every implementation session you started that still has work to review: leave out review, critic and rebuttal sessions, sessions whose PR is already merged or closed, and sessions unrelated to the current batch. `all` never creates sessions.
+- **Existing session.** A session name or id matches directly. An issue or PR number matches through a session's title, branch or PR. The session that wrote the code runs the loop, because it knows which choices were deliberate. `all` means every implementation session you started that still has work to review: leave out sessions whose PR is already merged or closed, and sessions unrelated to the current batch. `all` never creates sessions.
 - **New session.** A PR number that no linked session owns, when the PR is open. An issue number that no linked session owns is first resolved to its open PR (`gh issue view <n> --json closedByPullRequestsReferences`, or a search for PRs that reference it) and then treated as that PR; if that PR belongs to a linked session, it goes in the first group.
 - **Skipped.** A PR that is merged or closed. An issue with no open PR: there is nothing to review, and this skill does not implement issues. A session name that matches nothing. A number that matches more than one session or more than one open PR: say which, and do not guess.
 
@@ -127,15 +142,15 @@ Add what is specific to that session and it could not know: files in a shared ch
 
 End your turn; each session's note reaches you when it finishes. Do not poll, and do not predict a result. A note is that session's report, not proof: check the PR's state before you tell the user it is done.
 
-As results come in, keep one table for the batch: session (linked, marked as new where this run created it), PR (linked), findings, count per final verdict, verdicts changed by the critic (if run), and what was pushed. When every target has reported, give the table and, above it, what needs the user: sessions waiting on a decision, sessions blocked by a permission check, PRs ready to merge.
+As results come in, keep one table for the batch: session (linked, marked as new where this run created it), PR (linked), findings, count per final verdict, verdicts changed by the critic (if run), and what was pushed. When every target has reported, give the table and, above it, what needs the user: sessions waiting on a decision, sessions blocked by a permission check, on-screen findings nobody could check in a browser, PRs ready to merge.
 
-If a session reports that a permission check stopped it from starting a child session, pass that to the user as it is. Do not start that child session on its behalf.
+If a session reports that a permission check stopped it from starting a subagent, pass that to the user as it is. Do not start the review on its behalf.
 
 ## Limits that always hold
 
 - Never merge a PR or turn on auto-merge. The user merges.
 - Nothing is posted to the PR by the review, the critic or the rebuttal.
-- Review, critic and rebuttal sessions are read-only.
+- The review, critic and rebuttal subagents are read-only.
 - Follow the repository's own rules for builds, tests and shared resources while fixing and verifying.
 
 ## Maintaining this skill

@@ -5,7 +5,7 @@ Two agent skills for what happens after a pull request is written: getting it re
 | Skill | What it does |
 |---|---|
 | [`review-feedback`](skills/review-feedback/SKILL.md) | Triages code review findings. Checks each comment against the code and gives a verdict (Worth fixing, Address in a later stacked PR, Stale, Too nitpicky, Disagree) with the evidence and one next step. |
-| [`review-loop`](skills/review-loop/SKILL.md) | Runs the whole loop on a PR: a code review in a separate session, triage with `review-feedback`, optionally a critic and a rebuttal on the triage verdicts, and optionally the fixes. |
+| [`review-loop`](skills/review-loop/SKILL.md) | Runs the whole loop on a PR: a code review in a fresh subagent, browser checks of what it finds, triage with `review-feedback`, optionally a critic and a rebuttal on the triage verdicts, and optionally the fixes. |
 
 `review-feedback` works by itself. `review-loop` uses it for the triage step.
 
@@ -59,7 +59,7 @@ Start from [`calibration-example.md`](skills/review-feedback/calibration-example
 /review-loop report-only     # review and triage only; change nothing
 ```
 
-Run in a session that has finished some work, it opens or updates the PR, has a separate session review it, triages the findings, and fixes what the final verdicts rate worth fixing. With `critic`, nothing is fixed until the rebuttal is in.
+Run in a session that has finished some work, it opens or updates the PR, has a fresh subagent review it and check on-screen findings in a browser, triages the findings, and fixes what the final verdicts rate worth fixing. With `critic`, nothing is fixed until the rebuttal is in.
 
 Given targets, it orchestrates instead:
 
@@ -74,8 +74,10 @@ It never merges a PR, and it posts nothing to the PR.
 
 ### What it needs
 
-- **Child sessions.** The review, critic and rebuttal each run in their own session. That needs an agent environment that can start and message child sessions, such as Code sessions in the Claude desktop app. Without one, the single-PR form falls back to subagents; the orchestrating form does not work.
-- **Opus for child sessions.** Every session and subagent it starts runs on the latest Opus model, whatever the parent runs on. Where Opus is unavailable, or the environment won't start a child on a model above the parent's, the child uses the parent's model and the report says so.
+- **Subagents.** The review, critic and rebuttal each run in a fresh subagent that sees none of the implementing session's conversation.
+- **Child sessions, for the orchestrating form only.** That form needs an agent environment that can start and message child sessions, such as Code sessions in the Claude desktop app.
+- **A browser tool and a running local app, for the browser checks.** Each finding is marked reproduced in the app, reproduced on a scratch page, tried and not reproduced, or read from code only. Without a running app, the reviewer uses a scratch page or says the finding was only read from code.
+- **Opus for subagents and new sessions.** Everything it starts runs on the latest Opus model, whatever the parent runs on. Where Opus is unavailable, or the environment won't start one on a model above the parent's, it uses the parent's model and the report says so.
 - **`/code-review`.** Claude Code's built-in review command. Without it, a plain review of the diff stands in, and the report says so.
 - **`review-feedback`.** Without it, the loop stops after the review and reports the raw findings.
 - **GitHub and the `gh` CLI** for the PR commands.
