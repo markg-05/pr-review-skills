@@ -59,7 +59,7 @@ Start from [`calibration-example.md`](skills/review-feedback/calibration-example
 /review-loop report-only     # review and triage only; change nothing
 ```
 
-Run in a session that has finished some work, it opens or updates the PR, has a fresh subagent review it and check on-screen findings in a browser, triages the findings, and fixes what the final verdicts rate worth fixing. With `critic`, nothing is fixed until the rebuttal is in.
+Run in a session that has finished some work, it opens or updates the PR, has a fresh subagent review it and check on-screen findings in a browser, triages the findings, and fixes what the final verdicts rate worth fixing. If the repository's instructions ask for a screen recording, a second subagent makes it while the review runs. With `critic`, nothing is fixed until the rebuttal is in.
 
 Given targets, it orchestrates instead:
 
@@ -70,11 +70,11 @@ Given targets, it orchestrates instead:
 
 Each target goes to the child session that owns it. An open PR that no session owns gets a new session. It tells you the plan before it starts anything, and collects the results into one table.
 
-It never merges a PR, and it posts nothing to the PR.
+It never merges a PR, and it posts nothing to the PR except a recording the repository asks for.
 
 ### What it needs
 
-- **Subagents.** The review, critic and rebuttal each run in a fresh subagent that sees none of the implementing session's conversation.
+- **Subagents.** The review, critic and rebuttal each run in a fresh subagent that sees none of the implementing session's conversation. The recorder, used only when the repository asks for a screen recording, runs in its own too.
 - **Child sessions, for the orchestrating form only.** That form needs an agent environment that can start and message child sessions, such as Code sessions in the Claude desktop app.
 - **A browser tool and a running local app, for the browser checks.** Each finding is marked reproduced in the app, reproduced on a scratch page, tried and not reproduced, or read from code only. Without a running app, the reviewer uses a scratch page or says the finding was only read from code.
 - **Opus for subagents and new sessions.** Everything it starts runs on the latest Opus model, whatever the parent runs on. Where Opus is unavailable, or the environment won't start one on a model above the parent's, it uses the parent's model and the report says so.
