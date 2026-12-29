@@ -48,7 +48,7 @@ Commit any finished work, push the branch, and open a PR against the base branch
 
 ### 3. Review in a fresh subagent
 
-If the change shows on screen and you have the app running locally, keep it running until the review is back, and leave your own browser tabs out of the reviewer's way.
+If the change shows on screen and you have the app running locally, keep it running until the review and any recording are back, and leave your own browser tabs out of the reviewer's way.
 
 Start one subagent with the brief below. Fill in the brackets and add nothing else: no account of how you built it, which choices were deliberate, or what you already checked. The reviewer can read the PR description like any other reviewer, and your knowledge comes in at triage.
 
@@ -64,11 +64,22 @@ Start one subagent with the brief below. Fill in the brackets and add nothing el
 
 If no app is running, say that in place of the address. If the change has nothing to show on screen, leave step 2 out of the brief and have every finding marked read from code only.
 
-If subagents run in the background, end your turn; you are continued when it reports. Do not review the PR yourself while you wait, and do not poll. If starting the subagent is refused by a permission check, stop and tell the user exactly that; do not route around it, and do not ask another session to start it for you.
+**Recording, at the same time.** If the repository asks for a screen recording of this change, the PR has none yet, and the user or one of their sessions opened the PR, start a second fresh subagent in the same message as the reviewer. The review takes much longer than a recording, so filming now holds nothing up, and starting together lets the recorder finish with the app before the reviewer reaches its browser checks. Run it at the effort the repository names, or medium. Its brief gives:
+
+- the running app's address, the test sign-in, and the exact steps of the main path to show, including any records to use and anything not to press;
+- how the repository wants a recording made and published, the PR number, and the worktree to publish from;
+- the limits: local app and test data only, its own browser and never the reviewer's tab, no code changes, commits or pushes, and test data put back afterwards;
+- what to report: whether the recording is published, and anything in the app that looked wrong.
+
+Never give the recording to the reviewer: everything after the review waits for it. If the app can't run locally, say why in the PR description instead of recording. If the recorder fails, carry on with the review and record once more when it is back.
+
+If subagents run in the background, end your turn; you are continued when each reports. If the recorder reports first, end your turn again until the review is back. Do not review the PR yourself while you wait, and do not poll. If starting the subagent is refused by a permission check, stop and tell the user exactly that; do not route around it, and do not ask another session to start it for you.
 
 ### 4. Triage
 
 Run the `review-feedback` skill on the findings. It reads the repository's `docs/review-feedback-calibration.md` itself. If the review found nothing, skip to the report.
+
+If the recorder saw something wrong in the app, triage it with the review's findings.
 
 Weigh each finding's browser mark as evidence. One reproduced in the app is real, and what is left to judge is whether it is worth fixing. "Tried and not reproduced" does not dismiss a finding: check whether the attempt reached the state the finding describes. Before you rate an on-screen finding Worth fixing on a code reading alone, reproduce it yourself if the app is running.
 
@@ -91,7 +102,7 @@ Fix in this PR only what lies in code this PR owns: files it already changes, or
 
 Do not act on the other verdicts: nothing for Too nitpicky, Disagree or Stale; for a finding that belongs in a later stacked PR or a follow-up issue, name it in the report and leave it. With `report-only`, change nothing at all, whatever the verdicts say.
 
-The loop runs once. Do not start a second review of your own fixes unless the user asks.
+The loop runs once. Do not start a second review of your own fixes unless the user asks. Do not redo the recording for small fixes either, even when one shows in it: redo it only when a fix changes the main path so much that the recording would mislead someone.
 
 ### 7. Report
 
@@ -102,7 +113,7 @@ Then one row per finding, each with its browser mark:
 - without `critic`: the finding, the verdict, and what you did about it;
 - with `critic`: the finding, the original verdict, the critic's challenge in a sentence, the rebuttal in a sentence, the final verdict, and what you did about it.
 
-End with what was pushed (or that nothing was), and anything left for the user to decide. Name anything the reviewer was refused or could not check.
+End with what was pushed (or that nothing was), whether the recording is published and any fix it doesn't show, and anything left for the user to decide. Name anything the reviewer was refused or could not check.
 
 ## Send the loop to other sessions
 
@@ -149,8 +160,8 @@ If a session reports that a permission check stopped it from starting a subagent
 ## Limits that always hold
 
 - Never merge a PR or turn on auto-merge. The user merges.
-- Nothing is posted to the PR by the review, the critic or the rebuttal.
-- The review, critic and rebuttal subagents are read-only.
+- Nothing is posted to the PR by the review, the critic or the rebuttal. The recorder publishes its recording and nothing else.
+- The review, critic and rebuttal subagents are read-only. The recorder changes no code.
 - Follow the repository's own rules for builds, tests and shared resources while fixing and verifying.
 
 ## Maintaining this skill
