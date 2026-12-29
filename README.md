@@ -1,13 +1,14 @@
 # pr-review-skills
 
-Two agent skills for what happens after a pull request is written: getting it reviewed, and deciding which review findings are worth acting on.
+Three agent skills for what happens after a pull request is written: getting it reviewed, deciding which review findings are worth acting on, and merging it once everything is clean.
 
 | Skill | What it does |
 |---|---|
 | [`review-feedback`](skills/review-feedback/SKILL.md) | Triages code review findings. Checks each comment against the code and gives a verdict (Worth fixing, Address in a later stacked PR, Stale, Too nitpicky, Disagree) with the evidence and one next step. |
 | [`review-loop`](skills/review-loop/SKILL.md) | Runs the whole loop on a PR: a code review in a fresh subagent, browser checks of what it finds, triage with `review-feedback`, optionally a critic and a rebuttal on the triage verdicts, and optionally the fixes. |
+| [`land`](skills/land/SKILL.md) | Takes finished work to merged: runs `review-loop`, handles Codex's GitHub review and CI, then merges into the working branch. Stops for your yes on risky changes. |
 
-`review-feedback` works by itself. `review-loop` uses it for the triage step.
+`review-feedback` works by itself. `review-loop` uses it for the triage step, and `land` uses both.
 
 ## Install
 
@@ -81,6 +82,38 @@ It never merges a PR, and it posts nothing to the PR except a recording the repo
 - **`/code-review`.** Claude Code's built-in review command. Without it, a plain review of the diff stands in, and the report says so.
 - **`review-feedback`.** Without it, the loop stops after the review and reports the raw findings.
 - **GitHub and the `gh` CLI** for the PR commands.
+
+## land
+
+```
+/land                        # review, fix, wait for Codex and CI, then merge
+/land critic                 # the same, passing review-loop's switches through
+```
+
+Typing it is your go-ahead to commit, push, open the PR, answer and resolve review threads, and merge. It runs in the session that did the work and:
+
+1. runs `review-loop` on the PR;
+2. waits for [Codex](https://developers.openai.com/codex/)'s GitHub review, triages its findings, fixes what is worth fixing and answers every thread;
+3. gets CI green without skipping or weakening tests;
+4. runs a merge gate, and merges only when it passes.
+
+The gate is a script, [`land.py`](skills/land/land.py), so it decides the same way every time. It refuses to merge a PR that:
+
+- is a draft, conflicts with its base, or targets the wrong branch;
+- was opened by someone else or comes from a fork;
+- has a failing or running check, or no checks at all;
+- has an unresolved review thread, or a review that is required or asks for changes;
+- has no finished Codex review of its latest commit, unless told the repository doesn't use Codex or that an earlier review still counts.
+
+It asks for your yes in chat before merging into the default or a production branch, and before merging changes to database migrations, sign-in or access rules, billing, CI or deployment, or environment files. It recognizes those by file path, so check that the `SENSITIVE` list at the top of `land.py` matches how your repository names things.
+
+### What it needs
+
+- **`review-loop` and `review-feedback`**, with what they need. Without `review-loop`, it runs `/code-review` and triages the findings itself.
+- **Python 3.9 or later, and the `gh` CLI signed in** as the person who opened the PR.
+- **CI that reports checks on the PR.** The gate never passes without any.
+- **Codex reviews are optional.** A repository without them merges on the other conditions.
+- **Permission to create merge commits.** It doesn't squash or rebase.
 
 ## Contributing
 
